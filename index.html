@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Two‑Player Hangman</title>
+  <meta name="description" content="Serverless two‑player Hangman. Create a secret word, share a link, and play online. Built for GitHub Pages." />
+  <link rel="icon" href="data:," />
+  <style>
+    :root{
+      --bg: #0b1020; --panel:#111832; --muted:#9fb0d6; --text:#e7ecff; --accent:#6ea8ff; --accent2:#9bffb0; --danger:#ff6b6b;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; background:radial-gradient(1200px 600px at 10% -10%, #1a2250 0%, rgba(26,34,80,0) 60%), radial-gradient(1000px 500px at 100% 0%, #143a66 0%, rgba(20,58,102,0) 60%), var(--bg); color:var(--text)}
+    .wrap{max-width:1000px; margin:0 auto; padding:24px}
+    .title{font-size: clamp(28px, 2.5vw + 16px, 48px); font-weight:800; letter-spacing: -0.02em; margin: 8px 0 4px}
+    .subtitle{color:var(--muted); margin:0 0 24px; font-size:clamp(14px, 1vw + 12px, 18px)}
+    .grid{display:grid; grid-template-columns: 1fr; gap:16px}
+    @media (min-width: 900px){ .grid{ grid-template-columns: 1.2fr 1fr } }
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,0.08); border-radius:20px; padding:18px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); backdrop-filter: blur(6px)}
+    .section-title{font-weight:700; font-size:18px; margin:0 0 8px}
+    .muted{color:var(--muted)}
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .input{width:100%; padding:12px 14px; border-radius:14px; border:1px solid rgba(255,255,255,0.12); background:#0f1630; color:var(--text); outline:none}
+    .input:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(110,168,255,0.2)}
+    .btn{display:inline-flex; align-items:center; justify-content:center; gap:.5rem; padding:12px 16px; border-radius:14px; border:1px solid rgba(255,255,255,0.12); background:#12204a; color:var(--text); cursor:pointer; user-select:none; text-decoration:none; font-weight:600}
+    .btn:hover{transform:translateY(-1px); background:#15275a}
+    .btn.primary{background:linear-gradient(180deg, #2a62ff, #244fe0); border: none}
+    .btn.primary:hover{filter:brightness(1.05)}
+    .btn.ghost{background:transparent}
+    .btn.danger{background:#4b1220; border-color:#7a1f33}
+    .kbd{display:inline-block; padding:8px 10px; background:#0f1630; border:1px solid rgba(255,255,255,0.12); border-radius:10px; font-weight:700; min-width:36px; text-align:center; cursor:pointer}
+    .kbd.disabled{opacity:.34; pointer-events:none}
+    .pill{display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:999px; background:#0f1630; border:1px solid rgba(255,255,255,0.12)}
+    .surface{background:#0f1630; border:1px solid rgba(255,255,255,0.12); border-radius:16px; padding:12px}
+    .hangman{height:220px}
+    .word{font-size: clamp(28px, 3vw + 14px, 44px); letter-spacing:.18em; font-weight:800}
+    .word .blank{border-bottom:3px solid rgba(255,255,255,0.35); display:inline-block; min-width:24px; text-align:center; margin:0 .1em .05em}
+    .footer{color:var(--muted); font-size:13px; margin-top:12px}
+    .chip{display:inline-block; padding:4px 10px; border-radius:999px; background:#133b26; color:#9bffb0; font-weight:700; font-size:12px}
+    .hint{color:#b3f7c6}
+    .center{display:flex; align-items:center; justify-content:center}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="pill" style="margin-bottom:10px"><span>🎮</span><strong>Two‑Player Hangman</strong><span class="muted">· serverless</span></div>
+      <h1 class="title">Play Hangman together — no server needed</h1>
+      <p class="subtitle">One player creates a secret word and shares a link. The other opens the link to guess. Optionally protect the game with a passphrase. Perfect for GitHub Pages.</p>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Game -->
+      <section class="card" id="gamePanel">
+        <h2 class="section-title">Game</h2>
+        <div id="gameArea">
+          <!-- dynamic -->
+        </div>
+      </section>
+
+      <!-- Right: Create / Join -->
+      <aside class="card">
+        <h2 class="section-title">Create or Join</h2>
+        <div id="setup">
+          <div class="surface" style="margin-bottom:12px">
+            <div class="row" style="justify-content:space-between">
+              <button class="btn primary" id="btnCreate">Create Game</button>
+              <button class="btn" id="btnJoin">Join Game</button>
+            </div>
+          </div>
+          <div id="createForm" class="surface" style="display:none">
+            <label class="muted">Secret word or phrase</label>
+            <input class="input" id="wordInput" placeholder="e.g., firefly" autocomplete="off" />
+            <div class="row" style="margin-top:8px">
+              <div style="flex:1">
+                <label class="muted">Optional hint</label>
+                <input class="input" id="hintInput" placeholder="e.g., an insect" />
+              </div>
+              <div style="width:140px">
+                <label class="muted">Max wrong</label>
+                <input type="number" min="3" max="10" value="6" class="input" id="maxWrongInput" />
+              </div>
+            </div>
+            <div style="margin-top:8px">
+              <label class="muted">Optional passphrase (for encryption)</label>
+              <input class="input" id="passInput" placeholder="Share this privately" />
+            </div>
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" id="btnMakeLink">Generate Link</button>
+              <button class="btn ghost" id="btnClearCreate">Clear</button>
+            </div>
+            <div id="linkOut" style="display:none; margin-top:12px">
+              <div class="muted" style="margin-bottom:6px">Share this URL with your friend:</div>
+              <div class="row">
+                <input class="input" id="shareUrl" readonly />
+                <button class="btn" id="btnCopy">Copy</button>
+              </div>
+              <div class="footer">Only the people with the link (and passphrase, if set) can reveal the word. The secret never leaves your browsers.</div>
+            </div>
+          </div>
+          <div id="joinForm" class="surface" style="display:none">
+            <div class="muted" style="margin-bottom:6px">Got a link from a friend? Paste it here:</div>
+            <input class="input" id="joinUrl" placeholder="Paste game link" />
+            <div id="joinPassWrap" style="display:none; margin-top:8px">
+              <label class="muted">Passphrase</label>
+              <input class="input" id="joinPass" placeholder="If the creator set one" />
+            </div>
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" id="btnLoad">Load Game</button>
+              <button class="btn ghost" id="btnUseCurrent">Use current URL</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <p class="footer">Tip: Keyboard friendly — just type letters. Use <span class="chip">Backspace</span> to undo your last guess.</p>
+  </div>
+
+  <template id="tplGame">
+    <div class="row" style="gap:16px; align-items:flex-start; flex-wrap:wrap">
+      <svg viewBox="0 0 200 220" class="hangman" aria-label="hangman drawing">
+        <!-- Gallows -->
+        <line x1="10" y1="210" x2="190" y2="210" stroke="rgba(255,255,255,.25)" stroke-width="6" />
+        <line x1="40" y1="210" x2="40" y2="20" stroke="rgba(255,255,255,.25)" stroke-width="6" />
+        <line x1="40" y1="20" x2="140" y2="20" stroke="rgba(255,255,255,.25)" stroke-width="6" />
+        <line x1="140" y1="20" x2="140" y2="50" stroke="rgba(255,255,255,.25)" stroke-width="6" />
+        <!-- Parts (revealed by wrong guesses) -->
+        <circle id="p-head" cx="140" cy="70" r="20" stroke="white" stroke-width="5" fill="none" visibility="hidden"/>
+        <line id="p-body" x1="140" y1="90" x2="140" y2="140" stroke="white" stroke-width="5" visibility="hidden"/>
+        <line id="p-arm1" x1="140" y1="110" x2="115" y2="125" stroke="white" stroke-width="5" visibility="hidden"/>
+        <line id="p-arm2" x1="140" y1="110" x2="165" y2="125" stroke="white" stroke-width="5" visibility="hidden"/>
+        <line id="p-leg1" x1="140" y1="140" x2="120" y2="180" stroke="white" stroke-width="5" visibility="hidden"/>
+        <line id="p-leg2" x1="140" y1="140" x2="160" y2="180" stroke="white" stroke-width="5" visibility="hidden"/>
+      </svg>
+      <div style="flex:1; min-width:260px">
+        <div class="row" style="justify-content:space-between; align-items:flex-start">
+          <div>
+            <div class="muted">Remaining mistakes</div>
+            <div id="remain" style="font-size:28px; font-weight:800">0</div>
+          </div>
+          <div>
+            <div class="muted">Wrong letters</div>
+            <div id="wrong" class="surface" style="min-height:42px; min-width:160px"></div>
+          </div>
+          <div style="text-align:right">
+            <div class="muted">Hint</div>
+            <div id="hint" class="hint"></div>
+          </div>
+        </div>
+        <div class="surface" style="margin-top:12px; text-align:center">
+          <div id="word" class="word" aria-live="polite"></div>
+        </div>
+        <div style="margin-top:12px" id="keyboard"></div>
+        <div class="row" style="margin-top:12px; justify-content:space-between">
+          <button class="btn" id="btnReset">New Game</button>
+          <div id="status" class="pill" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    // ===== Utilities =====
+    const $ = (sel, el=document) => el.querySelector(sel);
+    const $$ = (sel, el=document) => Array.from(el.querySelectorAll(sel));
+
+    function sanitizeWord(raw){
+      return raw.normalize("NFKD").replace(/[^\p{L}0-9'\-\s]/gu,"").trim();
+    }
+
+    function encode64(bytes){ return btoa(String.fromCharCode(...new Uint8Array(bytes))); }
+    function decode64(str){ return Uint8Array.from(atob(str), c => c.charCodeAt(0)); }
+
+    // Derive key from passphrase using PBKDF2
+    async function deriveKey(pass, salt){
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name:'PBKDF2', salt, iterations: 120000, hash:'SHA-256' },
+        baseKey,
+        { name:'AES-GCM', length:256 },
+        false,
+        ['encrypt','decrypt']
+      );
+    }
+
+    async function encryptJSON(obj, pass){
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const key = await deriveKey(pass, salt);
+      const data = new TextEncoder().encode(JSON.stringify(obj));
+      const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, data);
+      return { enc:1, iv: encode64(iv), salt: encode64(salt), ct: encode64(ct) };
+    }
+
+    async function decryptJSON(payload, pass){
+      const iv = decode64(payload.iv);
+      const salt = decode64(payload.salt);
+      const key = await deriveKey(pass, salt);
+      const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, decode64(payload.ct));
+      return JSON.parse(new TextDecoder().decode(pt));
+    }
+
+    function buildFragment(obj){
+      return '#'+encodeURIComponent(btoa(JSON.stringify(obj)));
+    }
+    function parseFragment(hash){
+      try{
+        const raw = atob(decodeURIComponent(hash.replace(/^#/,'')));
+        return JSON.parse(raw);
+      }catch(e){ return null }
+    }
+
+    // ===== Game State =====
+    let state = {
+      word: '',
+      hint: '',
+      maxWrong: 6,
+      guessed: [],
+      wrong: [],
+      remaining: 6,
+      status: 'playing' // 'win' | 'lose'
+    };
+
+    function initFromSecret(secret){
+      state.word = secret.w;
+      state.hint = secret.h || '';
+      state.maxWrong = Math.max(3, Math.min(10, secret.m || 6));
+      state.guessed = [];
+      state.wrong = [];
+      state.remaining = state.maxWrong;
+      state.status = 'playing';
+      renderGame();
+    }
+
+    // ===== UI: Create / Join =====
+    const btnCreate = $('#btnCreate');
+    const btnJoin = $('#btnJoin');
+    const createForm = $('#createForm');
+    const joinForm = $('#joinForm');
+
+    btnCreate.onclick = () => { createForm.style.display = 'block'; joinForm.style.display='none'; $('#wordInput').focus(); };
+    btnJoin.onclick = () => { joinForm.style.display = 'block'; createForm.style.display='none'; $('#joinUrl').focus(); };
+
+    $('#btnClearCreate').onclick = () => {
+      $('#wordInput').value = '';
+      $('#hintInput').value = '';
+      $('#maxWrongInput').value = 6;
+      $('#passInput').value = '';
+      $('#linkOut').style.display='none';
+    };
+
+    $('#btnMakeLink').onclick = async () => {
+      const wordRaw = $('#wordInput').value;
+      const word = sanitizeWord(wordRaw);
+      if(!word){ alert('Please enter a valid word or phrase.'); return; }
+      const hint = $('#hintInput').value.trim();
+      const maxWrong = parseInt($('#maxWrongInput').value || '6', 10);
+      const pass = $('#passInput').value.trim();
+      const secret = { w: word, h: hint, m: maxWrong };
+      let fragObj;
+      if(pass){
+        try{ fragObj = await encryptJSON(secret, pass); fragObj.v = 1; } catch(e){ alert('Encryption failed. Try a different passphrase.'); return; }
+        $('#shareUrl').value = location.origin + location.pathname + buildFragment(fragObj);
+        $('#linkOut').style.display='block';
+        $('#shareUrl').select();
+      } else {
+        fragObj = { enc:0, data: btoa(JSON.stringify(secret)), v:1 };
+        $('#shareUrl').value = location.origin + location.pathname + buildFragment(fragObj);
+        $('#linkOut').style.display='block';
+        $('#shareUrl').select();
+      }
+    };
+
+    $('#btnCopy').onclick = async () => {
+      const el = $('#shareUrl');
+      if(!el.value) return;
+      try{ await navigator.clipboard.writeText(el.value); el.blur();
+        const t = el.value; el.value = 'Copied!'; setTimeout(()=>{ el.value = t; }, 900);
+      } catch(e){
+        el.select(); document.execCommand('copy');
+      }
+    };
+
+    // Join flow
+    $('#btnLoad').onclick = async () => {
+      const url = $('#joinUrl').value.trim();
+      if(!url){ alert('Paste a game link first.'); return; }
+      loadFromUrl(url);
+    };
+    $('#btnUseCurrent').onclick = async () => { loadFromUrl(location.href); };
+
+    async function loadFromUrl(url){
+      let frag = url.split('#')[1];
+      if(!frag){ alert('That link is missing the game data.'); return; }
+      const obj = parseFragment('#'+frag);
+      if(!obj){ alert('Invalid game link.'); return; }
+      if(obj.enc === 1){
+        $('#joinPassWrap').style.display='block';
+        const pass = $('#joinPass').value.trim();
+        if(!pass){ $('#joinPass').focus(); return; }
+        try{
+          const secret = await decryptJSON(obj, pass);
+          initFromSecret(secret);
+        }catch(e){ alert('Wrong passphrase or corrupted link.'); return; }
+      } else if (obj.enc === 0) {
+        try{
+          const secret = JSON.parse(atob(obj.data));
+          initFromSecret(secret);
+        }catch(e){ alert('Corrupted link data.'); }
+      } else { alert('Unsupported link version.'); }
+    }
+
+    // Auto-load from current URL hash if present
+    window.addEventListener('load', () => {
+      if(location.hash){ $('#btnJoin').click(); $('#joinUrl').value = location.href; }
+    });
+
+    // ===== Render Game =====
+    function renderGame(){
+      const gameArea = $('#gameArea');
+      gameArea.innerHTML = '';
+      const tpl = document.importNode($('#tplGame').content, true);
+      gameArea.appendChild(tpl);
+
+      $('#hint').textContent = state.hint || '—';
+      updateWord();
+      updateWrong();
+      updateRemain();
+      buildKeyboard();
+      updateDrawing();
+
+      $('#btnReset').onclick = () => {
+        state.status = 'playing';
+        state.guessed = []; state.wrong = []; state.remaining = state.maxWrong; updateAll();
+      };
+
+      window.onkeydown = (e) => {
+        if(state.status !== 'playing') return;
+        if(/^[a-zA-Z]$/.test(e.key)) handleGuess(e.key.toLowerCase());
+        else if(e.key === 'Backspace'){ undoLast(); }
+      };
+    }
+
+    function updateAll(){ updateWord(); updateWrong(); updateRemain(); buildKeyboard(); updateDrawing(); }
+
+    function updateWord(){
+      const cont = $('#word');
+      cont.innerHTML = '';
+      const letters = state.word.split('');
+      for(const ch of letters){
+        const isLetter = /[\p{L}0-9]/u.test(ch);
+        const show = isLetter ? state.guessed.includes(ch.toLowerCase()) : true;
+        const span = document.createElement('span');
+        span.className = 'blank';
+        span.textContent = show ? ch : '\u00A0';
+        cont.appendChild(span);
+      }
+      checkWin();
+    }
+
+    function updateWrong(){ $('#wrong').textContent = state.wrong.join(' ') || '—'; }
+    function updateRemain(){ $('#remain').textContent = state.remaining; }
+
+    function buildKeyboard(){
+      const keys = 'abcdefghijklmnopqrstuvwxyz'.split('');
+      const kb = $('#keyboard'); kb.innerHTML='';
+      const frag = document.createDocumentFragment();
+      keys.forEach(k => {
+        const b = document.createElement('button');
+        b.className = 'kbd'; b.textContent = k.toUpperCase();
+        if(state.guessed.includes(k) || state.wrong.includes(k)) b.classList.add('disabled');
+        b.onclick = () => handleGuess(k);
+        frag.appendChild(b);
+      });
+      kb.appendChild(frag);
+    }
+
+    function handleGuess(k){
+      if(state.status !== 'playing') return;
+      k = k.toLowerCase();
+      if(state.guessed.includes(k) || state.wrong.includes(k)) return;
+      if(state.word.toLowerCase().includes(k)){
+        state.guessed.push(k);
+        updateWord(); buildKeyboard();
+      } else {
+        state.wrong.push(k);
+        state.remaining = Math.max(0, state.remaining - 1);
+        updateWrong(); updateRemain(); buildKeyboard(); updateDrawing();
+        if(state.remaining === 0) setLose();
+      }
+    }
+
+    function undoLast(){
+      if(state.wrong.length){ state.wrong.pop(); state.remaining = Math.min(state.maxWrong, state.remaining + 1); updateWrong(); updateRemain(); updateDrawing(); buildKeyboard(); }
+    }
+
+    function checkWin(){
+      const lettersInWord = Array.from(new Set(state.word.toLowerCase().split('').filter(ch => /[\p{L}0-9]/u.test(ch))));
+      const allGuessed = lettersInWord.every(ch => state.guessed.includes(ch));
+      if(allGuessed){ setWin(); }
+    }
+
+    function setWin(){ state.status='win'; $('#status').style.display='inline-flex'; $('#status').textContent='You win! 🎉'; disableKeyboard(); }
+    function setLose(){ state.status='lose'; $('#status').style.display='inline-flex'; $('#status').textContent='Out of guesses 💀'; disableKeyboard(); revealWord(); }
+
+    function disableKeyboard(){ $$('#keyboard .kbd').forEach(b => b.classList.add('disabled')); }
+    function revealWord(){
+      const cont = $('#word'); cont.innerHTML='';
+      state.word.split('').forEach(ch => { const s = document.createElement('span'); s.className='blank'; s.textContent=ch; cont.appendChild(s); });
+    }
+
+    function updateDrawing(){
+      const parts = ['p-head','p-body','p-arm1','p-arm2','p-leg1','p-leg2'];
+      const shown = state.maxWrong - state.remaining;
+      parts.forEach((id, i) => { const el = document.getElementById(id); if(!el) return; el.setAttribute('visibility', (i < shown) ? 'visible' : 'hidden'); });
+    }
+
+    // If the page already has a hash and no one pasted a URL, try to auto-load
+    if(location.hash){
+      // Try parse and load with optional prompt for passphrase
+      const obj = parseFragment(location.hash);
+      if(obj){
+        if(obj.enc === 1){ $('#btnJoin').click(); $('#joinUrl').value = location.href; $('#joinPassWrap').style.display='block'; }
+        else { initFromSecret(JSON.parse(atob(obj.data))); }
+      }
+    }
+  </script>
+</body>
+</html>
